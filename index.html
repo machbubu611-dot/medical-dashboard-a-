@@ -95969,6 +95969,7 @@ This typically indicates that your device does not have a healthy Internet conne
         console.warn("embedded data parse failed", e);
       }
       if (embedded && embedded.parsedData && embedded.parsedData.branchData) {
+        opsTsRef.current = Number(embedded.parsedData.opsUpdatedAt) || 0;
         setParsedData(embedded.parsedData);
         setAvailablePeriods(embedded.parsedData.periods || []);
         const ps = embedded.parsedData.periods || [];
@@ -96010,6 +96011,7 @@ This typically indicates that your device does not have a healthy Internet conne
         } catch (e) {
         }
         if (localDash) {
+          opsTsRef.current = Number(localDash.opsUpdatedAt) || 0;
           setParsedData(localDash);
           setAvailablePeriods(localDash.periods || []);
           if ((localDash.periods || []).length) setSelectedPeriod(localDash.periods[localDash.periods.length - 1]);
@@ -96044,6 +96046,9 @@ This typically indicates that your device does not have a healthy Internet conne
     const mainRef = useRef(null);
     const aplusRepairedRef = useRef(false);
     const aplusBranchRepairedRef = useRef(false);
+    const opsTsRef = useRef(0);
+    const opsSnapSeenRef = useRef(false);
+    const opsRepairedRef = useRef(false);
     const [isCapturing, setIsCapturing] = useState(false);
     const capturePage = async () => {
       if (!mainRef.current || isCapturing) return;
@@ -96089,12 +96094,28 @@ This typically indicates that your device does not have a healthy Internet conne
           if (docSnap.exists()) {
             const data = docSnap.data();
             if (data.branchData && data.staffData) {
-              setParsedData(data);
-              setAvailablePeriods(data.periods);
-              if (!data.periods.includes(selectedPeriod)) setSelectedPeriod(data.periods[data.periods.length - 1]);
-              try {
-                localStorage.setItem("megaia_dashboard_v1", JSON.stringify({ branchData: data.branchData, staffData: data.staffData, periods: data.periods }));
-              } catch (e) {
+              const cloudTs = Number(data.opsUpdatedAt) || 0;
+              const localTs = opsTsRef.current || 0;
+              const firstSnap = !opsSnapSeenRef.current;
+              opsSnapSeenRef.current = true;
+              if (cloudTs > localTs || cloudTs === localTs && firstSnap) {
+                opsTsRef.current = cloudTs;
+                setParsedData(data);
+                setAvailablePeriods(data.periods);
+                setSelectedPeriod((cur) => data.periods.includes(cur) ? cur : data.periods[data.periods.length - 1]);
+                try {
+                  localStorage.setItem("megaia_dashboard_v1", JSON.stringify({ branchData: data.branchData, staffData: data.staffData, periods: data.periods, opsUpdatedAt: cloudTs }));
+                } catch (e) {
+                }
+              } else if (cloudTs < localTs && !opsRepairedRef.current) {
+                opsRepairedRef.current = true;
+                try {
+                  const ld = JSON.parse(localStorage.getItem("megaia_dashboard_v1") || "null");
+                  if (ld && ld.branchData && ld.staffData && Number(ld.opsUpdatedAt) === localTs) {
+                    setDoc(getSaveRef(), JSON.parse(JSON.stringify({ branchData: ld.branchData, staffData: ld.staffData, periods: ld.periods, opsUpdatedAt: ld.opsUpdatedAt })), { mergeFields: ["branchData", "staffData", "periods", "opsUpdatedAt"] }).then(() => console.log("\u71DF\u904B\u8CC7\u6599\u5DF2\u7531\u672C\u6A5F\u88DC\u5BEB\u56DE\u96F2\u7AEF")).catch((err) => console.error("\u71DF\u904B\u8CC7\u6599\u88DC\u5BEB\u5931\u6557:", err));
+                  }
+                } catch (e) {
+                }
               }
             }
             if (data.aplusRawData) {
@@ -96152,6 +96173,17 @@ This typically indicates that your device does not have a healthy Internet conne
         return () => unsubscribe();
       }
     }, [user]);
+    useEffect(() => {
+      if (!parsedData || !parsedData.branchData || !parsedData.branchData.branches) return;
+      const br = parsedData.branchData.branches;
+      const names = Object.keys(br);
+      if (!names.length) return;
+      const hasPeriod = (p) => names.some((n) => br[n] && br[n][p]);
+      if (hasPeriod(selectedPeriod)) return;
+      const ps = (parsedData.periods && parsedData.periods.length ? parsedData.periods : availablePeriods) || [];
+      const cand = ps.filter(hasPeriod);
+      if (cand.length) setSelectedPeriod(cand[cand.length - 1]);
+    }, [parsedData, selectedPeriod, availablePeriods]);
     const activeData = useMemo(() => {
       if (!parsedData || !parsedData.staffData || parsedData.staffData.length === 0) {
         return [{ branchName: "A+\u91D1\u724C\u4FE1\u4EFB\u699C", isAplus: true }];
@@ -96263,7 +96295,8 @@ This typically indicates that your device does not have a healthy Internet conne
           const branchParsed = parseBranchSheet(wb.Sheets[wb.SheetNames[0]]);
           const staffParsed = parseStaffSheet(wb.Sheets[wb.SheetNames[1]]);
           if (branchParsed && staffParsed && branchParsed.periods.length > 0) {
-            const newData = { branchData: branchParsed, staffData: staffParsed, periods: branchParsed.periods };
+            const newData = { branchData: branchParsed, staffData: staffParsed, periods: branchParsed.periods, opsUpdatedAt: Date.now() };
+            opsTsRef.current = newData.opsUpdatedAt;
             setParsedData(newData);
             setAvailablePeriods(branchParsed.periods);
             setSelectedPeriod(branchParsed.periods[branchParsed.periods.length - 1]);
@@ -96275,7 +96308,7 @@ This typically indicates that your device does not have a healthy Internet conne
             if (user && fbDb) {
               setIsSaving(true);
               try {
-                await setDoc(getSaveRef(), JSON.parse(JSON.stringify(newData)), { mergeFields: ["branchData", "staffData", "periods"] });
+                await setDoc(getSaveRef(), JSON.parse(JSON.stringify(newData)), { mergeFields: ["branchData", "staffData", "periods", "opsUpdatedAt"] });
               } catch (err) {
                 console.error(err);
                 alert("\u26A0\uFE0F \u71DF\u904B\u8868\u300C\u96F2\u7AEF\u5132\u5B58\u5931\u6557\u300D\uFF1A" + (err.message || err) + "\n\n\u8CC7\u6599\u5DF2\u4FDD\u5B58\u5728\u6B64\u88DD\u7F6E\uFF08\u672C\u6A5F\u5099\u63F4\uFF09\uFF1B\u5176\u4ED6\u88DD\u7F6E\u66AB\u6642\u770B\u4E0D\u5230\u6700\u65B0\u8CC7\u6599\u3002");
