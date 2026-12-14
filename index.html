@@ -95477,8 +95477,8 @@ This typically indicates that your device does not have a healthy Internet conne
       repurchase: item.repurchaseCnt,
       referral: item.referralCnt,
       oldDeals: item.myOldDeals || 0,
-      rr: item.myRr === null || item.myRr === void 0 ? "" : String(+(item.myRr * 100).toFixed(4)),
-      ar: item.myAr === null || item.myAr === void 0 ? "" : String(+(item.myAr * 100).toFixed(4))
+      rr: item.myRr === null || item.myRr === void 0 ? "" : (item.myRr * 100).toFixed(1),
+      ar: item.myAr === null || item.myAr === void 0 ? "" : (item.myAr * 100).toFixed(1)
     };
     const [simDealsStr, setSimDealsStr] = useState(String(origVals.deals));
     const [simTicketStr, setSimTicketStr] = useState(String(origVals.ticket));
@@ -95551,8 +95551,8 @@ This typically indicates that your device does not have a healthy Internet conne
       const oldDealIdx = myOldDealRate === null ? 1 : (avgOldDealRate ? myOldDealRate / avgOldDealRate : (myOldDealRate ? 1 : 0));
       const simTk = simTicketStr === "" ? null : Number(simTicketStr);
       const avgTicketIdx = simTk === null || !isFinite(simTk) ? 1 : (avgTicketOps ? simTk / avgTicketOps : 1);
-      const rrV = simRrStr === "" ? null : Number(simRrStr) / 100;
-      const arV = simArStr === "" ? null : Number(simArStr) / 100;
+      const rrV = simRrStr === "" ? null : (simRrStr === origVals.rr && item.myRr !== null && item.myRr !== void 0 ? item.myRr : Number(simRrStr) / 100);
+      const arV = simArStr === "" ? null : (simArStr === origVals.ar && item.myAr !== null && item.myAr !== void 0 ? item.myAr : Number(simArStr) / 100);
       const hasBk = rrV !== null && arV !== null && isFinite(rrV) && isFinite(arV);
       const bookingIdx = hasBk && avgBooking > 0 ? rrV * arV / avgBooking : 1;
       const credFactor = 1;
