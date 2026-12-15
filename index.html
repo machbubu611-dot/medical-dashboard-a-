@@ -95965,7 +95965,8 @@ This typically indicates that your device does not have a healthy Internet conne
     const bookingInfo = useMemo(() => {
       if (!aplusBooking || !Array.isArray(aplusBooking.rows)) return null;
       const t = String(aplusBooking.title || "").replace(/^[^\s\u3000]+[\s\u3000]+/, "").trim();
-      return (t || "已匯入") + "（" + aplusBooking.rows.length + " 人）";
+      const ym = String(aplusBooking.title || "").match(/(\d{4})\s*年度/);
+      return (ym ? ym[1] + " 年度" : t || "已匯入") + "（" + aplusBooking.rows.length + " 人）";
     }, [aplusBooking]);
     const aplusServiceMap = useMemo(() => {
       const m = {};
