@@ -95725,7 +95725,7 @@ This typically indicates that your device does not have a healthy Internet conne
   var GlobalRankingBoard = ({ staffList, aplusTierMap = {}, periodLabel = "", overviewBusinessMetrics = null, aplusServiceMap = {}, showAplus = true }) => {
     const enrichedPre = useMemo(() => staffList.map((s) => {
       const t = aplusTierMap[s.name];
-      return { ...s, aplusTier: t || null, aplusTierLabel: t ? t.label : (showAplus ? NOT_ON_BOARD : ""), totalServices: aplusServiceMap[s.name] };
+      return { ...s, aplusTier: t || null, hideAplus: !showAplus, aplusTierLabel: !showAplus ? "" : t ? t.label : NOT_ON_BOARD, totalServices: aplusServiceMap[s.name] };
     }), [staffList, aplusTierMap, aplusServiceMap, showAplus]);
     const globalBizRank = useMemo(() => computeStaffBizRank(enrichedPre, overviewBusinessMetrics), [enrichedPre, overviewBusinessMetrics]);
     const enriched = useMemo(() => enrichedPre.map((s) => ({ ...s, bizRankInfo: globalBizRank[s.name] || {} })), [enrichedPre, globalBizRank]);
@@ -96680,7 +96680,6 @@ This typically indicates that your device does not have a healthy Internet conne
     };
     const aplusOldDealMap = useMemo(() => buildOldDealMap(parsedData && parsedData.staffData), [parsedData]);
     const aplusTierMap = useMemo(() => {
-      if (!aplusOpen) return {};
       if (!aplusRawData || !Array.isArray(aplusRawData) || !aplusRawData.length) return {};
       try {
         const { list } = processAplusData(aplusRawData, aplusOldDealMap, { booking: bookingMap, bonusCap });
@@ -96692,7 +96691,7 @@ This typically indicates that your device does not have a healthy Internet conne
       } catch (e) {
         return {};
       }
-    }, [aplusRawData, aplusOldDealMap, bookingMap, bonusCap, aplusOpen]);
+    }, [aplusRawData, aplusOldDealMap, bookingMap, bonusCap]);
     const exportBranchStaff = (branch) => {
       try {
         const lib = typeof window !== "undefined" && window.XLSXStyle ? window.XLSXStyle : null;
