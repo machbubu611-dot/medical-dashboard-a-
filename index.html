@@ -96011,8 +96011,70 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
       /* @__PURE__ */ import_react.default.createElement("span", { className: "flex items-center" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: isOpen ? "Unlock" : "Lock", size: 13, className: "mr-1" }), isOpen ? "本頁已設為長期開啟：任何人不需密碼即可進入" : "本頁受密碼保護：僅本次已解鎖，重新整理或下次開啟需再輸入密碼"),
       /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => onSetOpen(!isOpen), className: "text-xs font-bold bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 rounded-lg px-2.5 py-1 transition" }, isOpen ? "恢復密碼鎖定" : "設為長期開啟"));
   };
+  var opsYearOf = (pd) => {
+    const ps = pd && pd.periods || [];
+    for (const p of ps) {
+      const m = String(p).match(/(\d{4})\s*年/);
+      if (m) return m[1];
+    }
+    return null;
+  };
+  var slimOps = (pd) => ({ branchData: pd.branchData, staffData: pd.staffData, periods: pd.periods, opsUpdatedAt: pd.opsUpdatedAt || 0 });
+  var periodKind = (p) => {
+    const s2 = String(p);
+    let m = s2.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
+    if (m) return { t: "m", y: m[1], m: +m[2], q: Math.ceil(+m[2] / 3) };
+    m = s2.match(/第\s*([一二三四1-4])\s*季/);
+    if (m) {
+      const qi = "一二三四".indexOf(m[1]);
+      return { t: "q", q: qi >= 0 ? qi + 1 : +m[1] };
+    }
+    if (/年度/.test(s2)) return { t: "y" };
+    return null;
+  };
+  var defaultPeriodFor = (pd) => {
+    const ps = pd && pd.periods || [];
+    if (!ps.length) return "範例月份";
+    const br = pd.branchData && pd.branchData.branches || {};
+    const months = ps.filter((p) => {
+      const k = periodKind(p);
+      return k && k.t === "m";
+    });
+    const withData = months.filter((p) => Object.keys(br).some((n) => br[n] && br[n][p] && (Number(br[n][p].monthlyAchieved) > 0)));
+    if (withData.length) return withData[withData.length - 1];
+    if (months.length) return months[months.length - 1];
+    return ps[ps.length - 1];
+  };
+  var PeriodPicker = ({ years, curYear, periods, selected, onYear, onPeriod }) => {
+    const selCls = "bg-transparent font-bold text-sm outline-none cursor-pointer text-medical-800";
+    const kinds = periods.map((p) => ({ p, k: periodKind(p) }));
+    if (!kinds.some((x) => x.k)) {
+      return /* @__PURE__ */ import_react.default.createElement("select", { value: selected, onChange: (e) => onPeriod(e.target.value), className: selCls }, periods.map((p) => /* @__PURE__ */ import_react.default.createElement("option", { key: p, value: p }, p)));
+    }
+    const sel = periodKind(selected);
+    const qv = sel ? (sel.t === "y" ? 0 : sel.q) : 0;
+    const yearLabel = (kinds.find((x) => x.k && x.k.t === "y") || {}).p;
+    const qSet = [...new Set(kinds.filter((x) => x.k && (x.k.t === "q" || x.k.t === "m")).map((x) => x.k.q))].sort();
+    const qLabelOf = (q) => (kinds.find((x) => x.k && x.k.t === "q" && x.k.q === q) || {}).p;
+    const months = kinds.filter((x) => x.k && x.k.t === "m" && x.k.q === qv);
+    const QN = ["", "第一季", "第二季", "第三季", "第四季"];
+    const sep = /* @__PURE__ */ import_react.default.createElement("span", { className: "text-slate-300 mx-1.5 font-bold" }, "›");
+    const changeQ = (v) => {
+      const q = +v;
+      if (q === 0) { if (yearLabel) onPeriod(yearLabel); return; }
+      const ql = qLabelOf(q);
+      const first = kinds.find((x) => x.k && x.k.t === "m" && x.k.q === q);
+      onPeriod(ql || (first ? first.p : selected));
+    };
+    return /* @__PURE__ */ import_react.default.createElement("span", { className: "inline-flex items-center" },
+      years && years.length ? /* @__PURE__ */ import_react.default.createElement("select", { value: curYear || "", "aria-label": "年度", onChange: (e) => onYear(e.target.value), className: selCls }, years.map((y) => /* @__PURE__ */ import_react.default.createElement("option", { key: y, value: y }, y + " 年"))) : null,
+      years && years.length ? sep : null,
+      /* @__PURE__ */ import_react.default.createElement("select", { value: String(qv), "aria-label": "季別", onChange: (e) => changeQ(e.target.value), className: selCls }, /* @__PURE__ */ import_react.default.createElement("option", { value: "0" }, "全年度"), qSet.map((q) => /* @__PURE__ */ import_react.default.createElement("option", { key: q, value: String(q) }, QN[q]))),
+      qv > 0 ? sep : null,
+      qv > 0 ? /* @__PURE__ */ import_react.default.createElement("select", { value: sel && sel.t === "m" ? selected : "", "aria-label": "月份", onChange: (e) => onPeriod(e.target.value || qLabelOf(qv) || selected), className: selCls }, /* @__PURE__ */ import_react.default.createElement("option", { value: "" }, "全季"), months.map((x) => /* @__PURE__ */ import_react.default.createElement("option", { key: x.p, value: x.p }, x.k.m + "月"))) : null);
+  };
   var App = () => {
-    const [parsedData, setParsedData] = useState(null);
+    const [latestData, setParsedData] = useState(null);
     const [aplusRawData, setAplusRawData] = useState(null);
     const [aplusBranchRawData, setAplusBranchRawData] = useState(null);
     const [aplusBooking, setAplusBooking] = useState(null);
@@ -96102,8 +96164,42 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
     const [aplusPrevRanks, setAplusPrevRanks] = useState(null);
     const aplusIsRealRef = useRef(false);
     const [isBlindMode, setIsBlindMode] = useState(false);
-    const [availablePeriods, setAvailablePeriods] = useState(["\u7BC4\u4F8B\u6708\u4EFD"]);
+    const [availablePeriodsState, setAvailablePeriods] = useState(["\u7BC4\u4F8B\u6708\u4EFD"]);
     const [selectedPeriod, setSelectedPeriod] = useState("\u7BC4\u4F8B\u6708\u4EFD");
+    const [opsYears, setOpsYears] = useState(() => { try { const r = localStorage.getItem("megaia_ops_years_v1"); return r ? JSON.parse(r) || {} : {}; } catch (e) { return {}; } });
+    const [viewYear, setViewYear] = useState(null);
+    const parsedData = useMemo(() => {
+      if (!latestData || !latestData.branchData) return latestData;
+      const ly = opsYearOf(latestData);
+      const y = viewYear || ly;
+      if (!y || y === ly) return latestData;
+      return opsYears[y] ? { ...opsYears[y] } : latestData;
+    }, [latestData, opsYears, viewYear]);
+    const availablePeriods = parsedData && parsedData.periods && parsedData.periods.length ? parsedData.periods : availablePeriodsState;
+    const curYear = viewYear || opsYearOf(latestData);
+    const yearList = useMemo(() => {
+      const ks = new Set(Object.keys(opsYears || {}));
+      const ly = opsYearOf(latestData);
+      if (ly) ks.add(ly);
+      return [...ks].sort().reverse();
+    }, [opsYears, latestData]);
+    useEffect(() => {
+      if (!latestData || !latestData.branchData) return;
+      const y = opsYearOf(latestData);
+      if (!y) return;
+      setOpsYears((prev) => {
+        const cur = prev[y];
+        if (cur && Number(cur.opsUpdatedAt || 0) === Number(latestData.opsUpdatedAt || 0)) return prev;
+        const n = { ...prev, [y]: slimOps(latestData) };
+        try { localStorage.setItem("megaia_ops_years_v1", JSON.stringify(n)); } catch (e) {}
+        return n;
+      });
+    }, [latestData]);
+    const switchYear = (y) => {
+      setViewYear(y);
+      const pd = opsYears[y] || (opsYearOf(latestData) === y ? latestData : null);
+      if (pd) setSelectedPeriod(defaultPeriodFor(pd));
+    };
     const [activeBranchIndex, setActiveBranchIndex] = useState(0);
     const [user, setUser] = useState(null);
     const [isSaving, setIsSaving] = useState(false);
@@ -96128,7 +96224,8 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
         setParsedData(embedded.parsedData);
         setAvailablePeriods(embedded.parsedData.periods || []);
         const ps = embedded.parsedData.periods || [];
-        if (ps.length) setSelectedPeriod(ps[ps.length - 1]);
+        if (ps.length) setSelectedPeriod(defaultPeriodFor(embedded.parsedData));
+        if (embedded.opsYears && typeof embedded.opsYears === "object") setOpsYears((prev) => ({ ...embedded.opsYears, ...prev }));
         if (embedded.aplusRawData) {
           setAplusRawData(embedded.aplusRawData);
           aplusIsRealRef.current = true;
@@ -96169,7 +96266,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
           opsTsRef.current = Number(localDash.opsUpdatedAt) || 0;
           setParsedData(localDash);
           setAvailablePeriods(localDash.periods || []);
-          if ((localDash.periods || []).length) setSelectedPeriod(localDash.periods[localDash.periods.length - 1]);
+          if ((localDash.periods || []).length) setSelectedPeriod(defaultPeriodFor(localDash));
         } else setParsedData(generateMockData());
         if (localAplus) {
           setAplusRawData(localAplus);
@@ -96235,7 +96332,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
           alert("\u76EE\u524D\u6C92\u6709\u53EF\u5206\u4EAB\u7684\u8CC7\u6599\uFF0C\u8ACB\u5148\u532F\u5165\u71DF\u904B\u8868\u3002");
           return;
         }
-        const payload = { parsedData, aplusRawData, aplusBranchRawData, aplusPrevRanks, aplusBooking, aplusBonusCap: bonusCap, aplusMinSales, exportedAt: (/* @__PURE__ */ new Date()).toISOString() };
+        const payload = { parsedData: latestData, opsYears, aplusRawData, aplusBranchRawData, aplusPrevRanks, aplusBooking, aplusBonusCap: bonusCap, aplusMinSales, exportedAt: (/* @__PURE__ */ new Date()).toISOString() };
         const json = JSON.stringify(payload).replace(/</g, "\\u003c");
         const docClone = document.documentElement.cloneNode(true);
         const rootEl = docClone.querySelector("#root");
@@ -96273,7 +96370,8 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
                 opsTsRef.current = cloudTs;
                 setParsedData(data);
                 setAvailablePeriods(data.periods);
-                setSelectedPeriod((cur) => data.periods.includes(cur) ? cur : data.periods[data.periods.length - 1]);
+                setSelectedPeriod((cur) => data.periods.includes(cur) ? cur : defaultPeriodFor(data));
+                if (!firstSnap) setViewYear(null);
                 try {
                   localStorage.setItem("megaia_dashboard_v1", JSON.stringify({ branchData: data.branchData, staffData: data.staffData, periods: data.periods, opsUpdatedAt: cloudTs }));
                 } catch (e) {
@@ -96357,6 +96455,19 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
                 }
               } catch (e) {
               }
+            }
+            if (data.opsYears && typeof data.opsYears === "object") {
+              setOpsYears((prev) => {
+                const n = { ...prev };
+                Object.keys(data.opsYears).forEach((k) => {
+                  const inc = data.opsYears[k];
+                  if (!inc || !inc.branchData) return;
+                  const c = n[k];
+                  if (!c || Number(inc.opsUpdatedAt || 0) >= Number(c.opsUpdatedAt || 0)) n[k] = inc;
+                });
+                try { localStorage.setItem("megaia_ops_years_v1", JSON.stringify(n)); } catch (e) {}
+                return n;
+              });
             }
             if (typeof data.aplusOpen === "boolean") {
               setAplusOpen(data.aplusOpen);
@@ -96518,7 +96629,15 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
             opsTsRef.current = newData.opsUpdatedAt;
             setParsedData(newData);
             setAvailablePeriods(branchParsed.periods);
-            setSelectedPeriod(branchParsed.periods[branchParsed.periods.length - 1]);
+            setSelectedPeriod(defaultPeriodFor(newData));
+            const __y = opsYearOf(newData);
+            const __merged = { ...opsYears };
+            const __ly = opsYearOf(latestData);
+            if (__ly && !__merged[__ly] && latestData && latestData.branchData) __merged[__ly] = slimOps(latestData);
+            if (__y) __merged[__y] = slimOps(newData);
+            setOpsYears(__merged);
+            setViewYear(__y || null);
+            try { localStorage.setItem("megaia_ops_years_v1", JSON.stringify(__merged)); } catch (e2) {}
             setActiveBranchIndex(0);
             try {
               localStorage.setItem("megaia_dashboard_v1", JSON.stringify(newData));
@@ -96528,6 +96647,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
               setIsSaving(true);
               try {
                 await setDoc(getSaveRef(), JSON.parse(JSON.stringify(newData)), { mergeFields: ["branchData", "staffData", "periods", "opsUpdatedAt"] });
+                if (__y) await setDoc(getSaveRef(), { opsYears: JSON.parse(JSON.stringify(__merged)) }, { merge: true });
               } catch (err) {
                 console.error(err);
                 alert("\u26A0\uFE0F \u71DF\u904B\u8868\u300C\u96F2\u7AEF\u5132\u5B58\u5931\u6557\u300D\uFF1A" + (err.message || err) + "\n\n\u8CC7\u6599\u5DF2\u4FDD\u5B58\u5728\u6B64\u88DD\u7F6E\uFF08\u672C\u6A5F\u5099\u63F4\uFF09\uFF1B\u5176\u4ED6\u88DD\u7F6E\u66AB\u6642\u770B\u4E0D\u5230\u6700\u65B0\u8CC7\u6599\u3002");
@@ -96556,7 +96676,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
             let prevSnapshot = aplusPrevRanks;
             if (aplusIsRealRef.current && Array.isArray(aplusRawData) && aplusRawData.length) {
               try {
-                const prevProcessed = processAplusData(aplusRawData, buildOldDealMap(parsedData && parsedData.staffData), { booking: bookingMap, bonusCap, minSales: aplusMinSales });
+                const prevProcessed = processAplusData(aplusRawData, buildOldDealMap(latestData && latestData.staffData), { booking: bookingMap, bonusCap, minSales: aplusMinSales });
                 const m = {};
                 prevProcessed.list.forEach((i) => {
                   if (typeof i.rank === "number") m[i.name] = i.rank;
@@ -96713,7 +96833,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
         }
       }
     };
-    const aplusOldDealMap = useMemo(() => buildOldDealMap(parsedData && parsedData.staffData), [parsedData]);
+    const aplusOldDealMap = useMemo(() => buildOldDealMap(latestData && latestData.staffData), [latestData]);
     const aplusTierMap = useMemo(() => {
       if (!aplusRawData || !Array.isArray(aplusRawData) || !aplusRawData.length) return {};
       try {
@@ -96745,7 +96865,7 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
       } catch (e) { console.error("export branch staff failed", e); alert("\u532F\u51FA\u5931\u6557\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66"); }
     };
     const renderGlobalRanking = () => /* @__PURE__ */ import_react.default.createElement(GlobalRankingBoard, { staffList: globalRankedStaff, aplusTierMap, periodLabel: selectedPeriod, overviewBusinessMetrics, aplusServiceMap, showAplus: aplusOpen });
-    return /* @__PURE__ */ import_react.default.createElement("div", { className: "min-h-screen pb-10 font-sans text-slate-800" }, /* @__PURE__ */ import_react.default.createElement("header", { className: "bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "container mx-auto px-4 h-16 flex justify-between items-center" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center space-x-3" }, /* @__PURE__ */ import_react.default.createElement("h1", { className: "text-xl font-black tracking-tight text-slate-800 hidden md:block" }, "\u71DF\u904B\u5E74\u5EA6\u7E3E\u6548"), /* @__PURE__ */ import_react.default.createElement("div", { className: "hidden lg:flex items-center ml-4 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500" }, isSaving ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2" }), " \u540C\u6B65\u4E2D...") : user ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-green-500 mr-2" }), " \u96F2\u7AEF\u5DF2\u9023\u7DDA") : /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-gray-400 mr-2" }), " \u96E2\u7DDA\u6A21\u5F0F"))), /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center space-x-3" }, activeBranch.isAplus ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("aplus"), className: "bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Award", size: 16, className: "mr-1.5" }), " 匯入 A+ 榜單"), /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("booking"), className: "bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "CalendarCheck", size: 16, className: "mr-1.5" }), " 匯入預約檔")) : /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center bg-slate-50 rounded-lg px-2 py-1.5 border border-slate-200" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "text-xs text-slate-400 font-bold mr-2 uppercase hidden sm:inline" }, "Period"), /* @__PURE__ */ import_react.default.createElement("select", { value: selectedPeriod, onChange: (e) => setSelectedPeriod(e.target.value), className: "bg-transparent font-bold text-sm outline-none cursor-pointer text-medical-800" }, availablePeriods.map((p) => /* @__PURE__ */ import_react.default.createElement("option", { key: p, value: p }, p)))), /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("dashboard"), className: "bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Upload", size: 16, className: "mr-1.5" }), " \u532F\u5165\u71DF\u904B\u8868")), /* @__PURE__ */ import_react.default.createElement("button", { onClick: capturePage, disabled: isCapturing, title: "\u5C07\u76EE\u524D\u9801\u9762\u5B8C\u6574\u5167\u5BB9\u8F49\u5B58\u70BA PNG \u5716\u7247", className: "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm disabled:opacity-60" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Camera", size: 16, className: "mr-1.5" }), " ", isCapturing ? "\u64F7\u53D6\u4E2D\u2026" : "\u9801\u9762\u622A\u5716"), /* @__PURE__ */ import_react.default.createElement("button", { onClick: exportShareFile, title: "\u5C07\u76EE\u524D\u8CC7\u6599\u5167\u5D4C\u9032\u672C\u7CFB\u7D71\u7684\u8907\u672C\uFF0C\u50B3\u7D66\u4EFB\u4F55\u4EBA\u76F4\u63A5\u958B\u555F\u5373\u53EF\u770B\u5230\u76F8\u540C\u8CC7\u6599\uFF08\u4E0D\u9700\u96F2\u7AEF\uFF09", className: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Share2", size: 16, className: "mr-1.5" }), " \u532F\u51FA\u5206\u4EAB\u6A94"), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: fileInputRef, className: "hidden", onChange: handleFileUpload, accept: ".xlsx,.xls" }), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: aplusFileInputRef, className: "hidden", onChange: handleAplusFileUpload, accept: ".xlsx,.xls,.csv" }), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: bookingFileInputRef, className: "hidden", onChange: handleBookingFileUpload, accept: ".xlsx,.xls" }))), /* @__PURE__ */ import_react.default.createElement("div", { className: "bg-slate-50 border-b border-slate-200" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "container mx-auto px-4 flex space-x-2 overflow-x-auto scrollbar-hide py-1" }, activeData.map((branch, idx) => /* @__PURE__ */ import_react.default.createElement(
+    return /* @__PURE__ */ import_react.default.createElement("div", { className: "min-h-screen pb-10 font-sans text-slate-800" }, /* @__PURE__ */ import_react.default.createElement("header", { className: "bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "container mx-auto px-4 h-16 flex justify-between items-center" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center space-x-3" }, /* @__PURE__ */ import_react.default.createElement("h1", { className: "text-xl font-black tracking-tight text-slate-800 hidden md:block" }, "\u71DF\u904B\u5E74\u5EA6\u7E3E\u6548"), /* @__PURE__ */ import_react.default.createElement("div", { className: "hidden lg:flex items-center ml-4 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500" }, isSaving ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-blue-500 animate-pulse mr-2" }), " \u540C\u6B65\u4E2D...") : user ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-green-500 mr-2" }), " \u96F2\u7AEF\u5DF2\u9023\u7DDA") : /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("span", { className: "w-2 h-2 rounded-full bg-gray-400 mr-2" }), " \u96E2\u7DDA\u6A21\u5F0F"))), /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center space-x-3" }, activeBranch.isAplus ? /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("aplus"), className: "bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Award", size: 16, className: "mr-1.5" }), " 匯入 A+ 榜單"), /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("booking"), className: "bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "CalendarCheck", size: 16, className: "mr-1.5" }), " 匯入預約檔")) : /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("div", { className: "flex items-center bg-slate-50 rounded-lg px-2 py-1.5 border border-slate-200" }, /* @__PURE__ */ import_react.default.createElement("span", { className: "text-xs text-slate-400 font-bold mr-2 uppercase hidden sm:inline" }, "Period"), /* @__PURE__ */ import_react.default.createElement(PeriodPicker, { years: yearList, curYear, periods: availablePeriods, selected: selectedPeriod, onYear: switchYear, onPeriod: setSelectedPeriod })), /* @__PURE__ */ import_react.default.createElement("button", { onClick: () => openPasswordModal("dashboard"), className: "bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Upload", size: 16, className: "mr-1.5" }), " \u532F\u5165\u71DF\u904B\u8868")), /* @__PURE__ */ import_react.default.createElement("button", { onClick: capturePage, disabled: isCapturing, title: "\u5C07\u76EE\u524D\u9801\u9762\u5B8C\u6574\u5167\u5BB9\u8F49\u5B58\u70BA PNG \u5716\u7247", className: "bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm disabled:opacity-60" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Camera", size: 16, className: "mr-1.5" }), " ", isCapturing ? "\u64F7\u53D6\u4E2D\u2026" : "\u9801\u9762\u622A\u5716"), /* @__PURE__ */ import_react.default.createElement("button", { onClick: exportShareFile, title: "\u5C07\u76EE\u524D\u8CC7\u6599\u5167\u5D4C\u9032\u672C\u7CFB\u7D71\u7684\u8907\u672C\uFF0C\u50B3\u7D66\u4EFB\u4F55\u4EBA\u76F4\u63A5\u958B\u555F\u5373\u53EF\u770B\u5230\u76F8\u540C\u8CC7\u6599\uFF08\u4E0D\u9700\u96F2\u7AEF\uFF09", className: "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-bold flex items-center transition shadow-sm" }, /* @__PURE__ */ import_react.default.createElement(Icon, { icon: "Share2", size: 16, className: "mr-1.5" }), " \u532F\u51FA\u5206\u4EAB\u6A94"), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: fileInputRef, className: "hidden", onChange: handleFileUpload, accept: ".xlsx,.xls" }), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: aplusFileInputRef, className: "hidden", onChange: handleAplusFileUpload, accept: ".xlsx,.xls,.csv" }), /* @__PURE__ */ import_react.default.createElement("input", { type: "file", ref: bookingFileInputRef, className: "hidden", onChange: handleBookingFileUpload, accept: ".xlsx,.xls" }))), /* @__PURE__ */ import_react.default.createElement("div", { className: "bg-slate-50 border-b border-slate-200" }, /* @__PURE__ */ import_react.default.createElement("div", { className: "container mx-auto px-4 flex space-x-2 overflow-x-auto scrollbar-hide py-1" }, activeData.map((branch, idx) => /* @__PURE__ */ import_react.default.createElement(
       "button",
       {
         key: idx,
