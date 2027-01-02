@@ -96626,6 +96626,29 @@ const curRank = typeof item.rank === "number" ? item.rank : null;
           const staffParsed = parseStaffSheet(wb.Sheets[wb.SheetNames[1]]);
           if (branchParsed && staffParsed && branchParsed.periods.length > 0) {
             const newData = { branchData: branchParsed, staffData: staffParsed, periods: branchParsed.periods, opsUpdatedAt: Date.now() };
+            const __y0 = opsYearOf(newData), __ly0 = opsYearOf(latestData);
+            if (__y0 && __ly0 && Number(__y0) < Number(__ly0) && latestData && latestData.branchData) {
+              const mg = { ...opsYears };
+              if (!mg[__ly0]) mg[__ly0] = slimOps(latestData);
+              mg[__y0] = slimOps(newData);
+              setOpsYears(mg);
+              setViewYear(__y0);
+              setSelectedPeriod(defaultPeriodFor(newData));
+              setActiveBranchIndex(0);
+              try { localStorage.setItem("megaia_ops_years_v1", JSON.stringify(mg)); } catch (e2) {}
+              if (user && fbDb) {
+                setIsSaving(true);
+                try {
+                  await setDoc(getSaveRef(), { opsYears: JSON.parse(JSON.stringify(mg)) }, { merge: true });
+                } catch (err) {
+                  console.error(err);
+                  alert("⚠️ 歷史年度「雲端儲存失敗」：" + (err.message || err) + "\n\n資料已保存在此裝置。");
+                } finally {
+                  setIsSaving(false);
+                }
+              }
+              return;
+            }
             opsTsRef.current = newData.opsUpdatedAt;
             setParsedData(newData);
             setAvailablePeriods(branchParsed.periods);
